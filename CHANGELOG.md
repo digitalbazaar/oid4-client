@@ -1,5 +1,11 @@
 # @digitalbazaar/oid4-client Changelog
 
+## 5.16.1 - 2026-12-dd
+
+### Fixed
+- Fix `x509_hash` client ID check; compare base64url hash of `x5c[0]`.
+- Fix empty `vp_formats_supported` check in `DIDAuthentication` conversion.
+
 ## 5.16.0 - 2026-10-16
 
 ### Added
