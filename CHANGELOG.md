@@ -1,6 +1,6 @@
 # @digitalbazaar/oid4-client Changelog
 
-## 5.16.1 - 2026-12-dd
+## 5.16.1 - 2026-12-08
 
 ### Fixed
 - Fix `x509_hash` client ID check; compare base64url hash of `x5c[0]`.
