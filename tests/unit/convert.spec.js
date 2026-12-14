@@ -103,7 +103,7 @@ describe('convert', () => {
       const credentialQuery = credentials[0];
       expect(credentialQuery.format).to.eql('ldp_vc');
       expect(credentialQuery.meta.type_values).to.deep.equal([
-        ['https://www.w3.org/2018/credentials#VerifiableCredential']
+        ['BirthCertificateCredential']
       ]);
       expect(credentialQuery.claims).to.deep.equal([
         {
@@ -281,10 +281,10 @@ describe('convert', () => {
       expect(credentials[0].format).to.eql('ldp_vc');
       expect(credentials[1].format).to.eql('jwt_vc_json');
       expect(credentials[0].meta.type_values).to.deep.equal([
-        ['https://www.w3.org/2018/credentials#VerifiableCredential']
+        ['BirthCertificateCredential']
       ]);
       expect(credentials[1].meta.type_values).to.deep.equal([
-        ['https://www.w3.org/2018/credentials#VerifiableCredential']
+        ['BirthCertificateCredential']
       ]);
 
       expect(dcql_query.credential_sets).to.exist;
@@ -430,7 +430,7 @@ describe('convert', () => {
       const credentialQuery = credentials[0];
       expect(credentialQuery.format).to.eql('ldp_vc');
       expect(credentialQuery.meta.type_values).to.deep.equal([
-        ['https://www.w3.org/2018/credentials#VerifiableCredential']
+        ['BirthCertificateCredential']
       ]);
 
       expect(presentation_definition.id).to.exist;

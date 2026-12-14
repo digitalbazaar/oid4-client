@@ -2,7 +2,8 @@
  * Copyright (c) 2025-2026 Digital Bazaar, Inc. All rights reserved.
  */
 import {
-  _fromQueryByExampleQuery, _toQueryByExampleQuery, dcqlQueryToVprGroups
+  _fromQueryByExampleQuery, _toQueryByExampleQueries, _toQueryByExampleQuery,
+  dcqlQueryToVprGroups
 } from '../../lib/query/dcql.js';
 import chai from 'chai';
 
@@ -34,7 +35,7 @@ describe('query.dcql', () => {
       expect(dcqlCredentialQuery.id).to.exist;
       expect(dcqlCredentialQuery.format).to.eql('jwt_vc_json');
       expect(dcqlCredentialQuery.meta.type_values).to.deep.equal([
-        ['https://www.w3.org/2018/credentials#VerifiableCredential']
+        ['BirthCertificateCredential']
       ]);
       expect(dcqlCredentialQuery.claims).to.deep.equal([
         {
@@ -84,7 +85,7 @@ describe('query.dcql', () => {
       expect(dcqlCredentialQuery.id).to.exist;
       expect(dcqlCredentialQuery.format).to.eql('ldp_vc');
       expect(dcqlCredentialQuery.meta.type_values).to.deep.equal([
-        ['https://www.w3.org/2018/credentials#VerifiableCredential']
+        ['BirthCertificateCredential']
       ]);
       expect(dcqlCredentialQuery.claims).to.deep.equal([
         {
@@ -145,7 +146,7 @@ describe('query.dcql', () => {
       expect(dcqlCredentialQuery.id).to.exist;
       expect(dcqlCredentialQuery.format).to.eql('ldp_vc');
       expect(dcqlCredentialQuery.meta.type_values).to.deep.equal([
-        ['https://www.w3.org/2018/credentials#VerifiableCredential']
+        ['BirthCertificateCredential']
       ]);
       expect(dcqlCredentialQuery.claims).to.deep.equal([
         {
@@ -198,7 +199,7 @@ describe('query.dcql', () => {
     expect(dcqlCredentialQuery.id).to.exist;
     expect(dcqlCredentialQuery.format).to.eql('ldp_vc');
     expect(dcqlCredentialQuery.meta.type_values).to.deep.equal([
-      ['https://www.w3.org/2018/credentials#VerifiableCredential']
+      ['ExampleGeoLocationCredential']
     ]);
     expect(dcqlCredentialQuery.claims).to.deep.equal([
       {
@@ -256,7 +257,7 @@ describe('query.dcql', () => {
     expect(dcqlCredentialQuery.id).to.exist;
     expect(dcqlCredentialQuery.format).to.eql('ldp_vc');
     expect(dcqlCredentialQuery.meta.type_values).to.deep.equal([
-      ['https://www.w3.org/2018/credentials#VerifiableCredential']
+      ['ExampleTensorCredential']
     ]);
     expect(dcqlCredentialQuery.claims).to.deep.equal([
       {
@@ -337,7 +338,7 @@ describe('query.dcql', () => {
     expect(dcqlCredentialQuery.id).to.exist;
     expect(dcqlCredentialQuery.format).to.eql('ldp_vc');
     expect(dcqlCredentialQuery.meta.type_values).to.deep.equal([
-      ['https://www.w3.org/2018/credentials#VerifiableCredential']
+      ['ExampleDimensionsCredential']
     ]);
     expect(dcqlCredentialQuery.claims).to.deep.equal([
       {
@@ -626,6 +627,158 @@ describe('query.dcql', () => {
         ['id', 'degree'],
         ['id', 'degree', 'license']
       ]);
+    });
+  });
+
+  describe('"type_values"', () => {
+    const VC_TYPE =
+      'https://www.w3.org/2018/credentials#VerifiableCredential';
+
+    it('should write every example type to "type_values"', async () => {
+      const dcqlCredentialQuery = _fromQueryByExampleQuery({
+        credentialQuery: {
+          example: {type: ['VerifiableCredential', 'ExampleCredential']}
+        }
+      });
+      dcqlCredentialQuery.meta.type_values.should.deep.equal([
+        ['VerifiableCredential', 'ExampleCredential']
+      ]);
+    });
+
+    it('should write a string example type to "type_values"', async () => {
+      const dcqlCredentialQuery = _fromQueryByExampleQuery({
+        credentialQuery: {example: {type: 'ExampleCredential'}}
+      });
+      dcqlCredentialQuery.meta.type_values.should.deep.equal([
+        ['ExampleCredential']
+      ]);
+    });
+
+    it('should write default "type_values" without a type', async () => {
+      for(const example of [{}, {type: ''}, {type: []}]) {
+        const dcqlCredentialQuery = _fromQueryByExampleQuery({
+          credentialQuery: {example}
+        });
+        dcqlCredentialQuery.meta.type_values.should.deep.equal([[VC_TYPE]]);
+      }
+    });
+
+    it('should write "type_values" for "jwt_vc_json"', async () => {
+      const dcqlCredentialQuery = _fromQueryByExampleQuery({
+        credentialQuery: {
+          example: {type: ['ExampleCredential']},
+          acceptedEnvelopes: ['application/jwt']
+        }
+      });
+      dcqlCredentialQuery.format.should.equal('jwt_vc_json');
+      dcqlCredentialQuery.meta.type_values.should.deep.equal([
+        ['ExampleCredential']
+      ]);
+    });
+
+    it('should read "type_values" as the example type', async () => {
+      const queries = _toQueryByExampleQueries({
+        dcqlCredentialQuery: {
+          id: 'x',
+          format: 'ldp_vc',
+          meta: {type_values: [['VerifiableCredential', 'ExampleCredential']]},
+          claims: [{path: ['credentialSubject', 'name']}]
+        }
+      });
+      queries.map(q => q.example).should.deep.equal([{
+        credentialSubject: {name: ''},
+        type: ['VerifiableCredential', 'ExampleCredential']
+      }]);
+    });
+
+    it('should use "type_values" in place of a "type" claim', async () => {
+      const queries = _toQueryByExampleQueries({
+        dcqlCredentialQuery: {
+          id: 'x',
+          format: 'ldp_vc',
+          meta: {type_values: [['ExampleCredential']]},
+          claims: [{path: ['type', null], values: ['OtherCredential']}]
+        }
+      });
+      queries.map(q => q.example).should.deep.equal([
+        {type: ['ExampleCredential']}
+      ]);
+    });
+
+    it('should treat default "type_values" as no type constraint',
+      async () => {
+        const queries = _toQueryByExampleQueries({
+          dcqlCredentialQuery: {
+            id: 'x',
+            format: 'ldp_vc',
+            meta: {type_values: [[VC_TYPE]]},
+            claims: [{path: ['type', null], values: ['ExampleCredential']}]
+          }
+        });
+        queries.map(q => q.example).should.deep.equal([
+          {type: ['ExampleCredential']}
+        ]);
+      });
+
+    it('should read each "type_values" alternative as a query', async () => {
+      const queries = _toQueryByExampleQueries({
+        dcqlCredentialQuery: {
+          id: 'x',
+          format: 'ldp_vc',
+          meta: {
+            type_values: [
+              ['ExampleCredential'],
+              ['VerifiableCredential', 'OtherCredential']
+            ]
+          },
+          claims: [{path: ['credentialSubject', 'name']}]
+        }
+      });
+      queries.map(q => q.example).should.deep.equal([{
+        credentialSubject: {name: ''},
+        type: ['ExampleCredential']
+      }, {
+        credentialSubject: {name: ''},
+        type: ['VerifiableCredential', 'OtherCredential']
+      }]);
+    });
+
+    it('should make a group per "type_values" alternative', async () => {
+      const groupMap = dcqlQueryToVprGroups({
+        dcql_query: {
+          credentials: [{
+            id: 'id',
+            format: 'ldp_vc',
+            meta: {type_values: [['IdCredential']]}
+          }, {
+            id: 'degree',
+            format: 'ldp_vc',
+            meta: {type_values: [['BachelorDegree'], ['MasterDegree']]}
+          }]
+        }
+      });
+      const groups = [...groupMap.values()].map(group => group
+        .get('QueryByExample').map(q => q.credentialQuery.example.type));
+      groups.should.deep.equal([
+        [['IdCredential'], ['BachelorDegree']],
+        [['IdCredential'], ['MasterDegree']]
+      ]);
+    });
+
+    it('should keep every type after a round trip', async () => {
+      const dcqlCredentialQuery = _fromQueryByExampleQuery({
+        credentialQuery: {
+          example: {
+            type: ['VerifiableCredential', 'ExampleCredential'],
+            credentialSubject: {name: ''}
+          }
+        }
+      });
+      const queries = _toQueryByExampleQueries({dcqlCredentialQuery});
+      queries.map(q => q.example).should.deep.equal([{
+        type: ['VerifiableCredential', 'ExampleCredential'],
+        credentialSubject: {name: ''}
+      }]);
     });
   });
 });

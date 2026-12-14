@@ -9,6 +9,16 @@
   converted to `QueryByExample` before matching, a DCQL `type` claim with
   multiple `values` or a Presentation Exchange `enum` on `type` now also
   requires every value. `@context` matching (ordered prefix) is unchanged.
+- **BREAKING**: When converting `QueryByExample` to DCQL, write the example's
+  `type` values to `meta.type_values` (for `ldp_vc` and `jwt_vc_json`) as-is,
+  without JSON-LD expansion, instead of always using the expanded
+  `VerifiableCredential` type. The default is kept when there is no `type`.
+- **BREAKING**: When converting DCQL to `QueryByExample`, read
+  `meta.type_values`. Each alternative becomes its own query, with its types
+  as the example's `type` in place of any `type` claim, and its own VPR group.
+  The default (only the expanded `VerifiableCredential` type) means no `type`
+  constraint. `dcql.toJsonPointerMap()` returns a `Set` of maps when there
+  are several alternatives, which `credentialMatches()` accepts.
 
 ### Fixed
 - Require every DCQL credential set when converting a DCQL query to VPR

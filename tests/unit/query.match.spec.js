@@ -544,6 +544,43 @@ describe('query.match', () => {
           .should.eql([]);
       });
 
+      it('should match any DCQL "type_values" alternative', function() {
+        const map = query.dcql.toJsonPointerMap({
+          dcqlCredentialQuery: {
+            id: 'either',
+            format: 'ldp_vc',
+            meta: {
+              type_values: [
+                ['VerifiableCredential', 'ExampleCredential'],
+                ['VerifiableCredential', 'UniversityDegreeCredential']
+              ]
+            }
+          }
+        });
+        map.should.be.an.instanceof(Set);
+        credentials.filter(credential => credentialMatches({credential, map}))
+          .should.eql(credentials);
+      });
+
+      it('should require every type in a "type_values" alternative',
+        function() {
+          const map = query.dcql.toJsonPointerMap({
+            dcqlCredentialQuery: {
+              id: 'both',
+              format: 'ldp_vc',
+              meta: {
+                type_values: [
+                  ['ExampleCredential', 'UniversityDegreeCredential'],
+                  ['OtherCredential']
+                ]
+              }
+            }
+          });
+          credentials.filter(
+            credential => credentialMatches({credential, map}))
+            .should.eql([]);
+        });
+
       it('should match `@context` as an ordered prefix', function() {
         _matchCredentials({
           credentials,
