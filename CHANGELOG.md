@@ -10,6 +10,13 @@
   multiple `values` or a Presentation Exchange `enum` on `type` now also
   requires every value. `@context` matching (ordered prefix) is unchanged.
 
+### Fixed
+- Require every DCQL credential set when converting a DCQL query to VPR
+  groups. Each combination of one option from every required set now becomes
+  a group. Before, every option of every set became its own group, so
+  credential sets were treated as alternatives. Optional credential sets
+  (`required: false`) are skipped.
+
 ## 5.16.1 - 2026-12-08
 
 ### Fixed
