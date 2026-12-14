@@ -521,9 +521,8 @@ describe('query.match', () => {
           .should.eql([degreeCredential]);
       });
 
-      it('should require every value in a DCQL `type` claim', function() {
-        // DCQL `values` means "one of", but it reaches the matcher as a QBE
-        // `type` array, so every value is required
+      it('should match any value in a DCQL `type` claim', function() {
+        // DCQL `values` means "one of", so each value is an alternative
         const map = query.dcql.toJsonPointerMap({
           dcqlCredentialQuery: {
             id: 'either',
@@ -535,7 +534,7 @@ describe('query.match', () => {
           }
         });
         credentials.filter(credential => credentialMatches({credential, map}))
-          .should.eql([]);
+          .should.eql(credentials);
       });
 
       it('should require every value in a PE "enum" `type` filter', function() {
