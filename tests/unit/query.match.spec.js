@@ -1,8 +1,10 @@
 /*!
  * Copyright (c) 2025 Digital Bazaar, Inc. All rights reserved.
  */
+import {
+  _fromQueryByExampleQuery, _toQueryByExampleQuery
+} from '../../lib/query/dcql.js';
 import {edgeCaseCredentials, mockCredentials} from './mockCredentials.js';
-import {_toQueryByExampleQuery} from '../../lib/query/dcql.js';
 import {query} from '@digitalbazaar/oid4-client';
 
 import chai from 'chai';
@@ -370,6 +372,191 @@ describe('query.match', () => {
 
         expect(matches).to.have.length(1);
         expect(matches[0].credentialSubject.name).to.equal('Jane Smith');
+      });
+    });
+
+    describe('Type Matching (all types, any order)', function() {
+      const V2 = 'https://www.w3.org/ns/credentials/v2';
+      const EXAMPLES = 'https://www.w3.org/ns/credentials/examples/v2';
+      const exampleCredential = {
+        '@context': [V2],
+        type: ['VerifiableCredential', 'ExampleCredential']
+      };
+      const degreeCredential = {
+        '@context': [V2, EXAMPLES],
+        type: ['VerifiableCredential', 'UniversityDegreeCredential']
+      };
+      const credentials = [exampleCredential, degreeCredential];
+
+      it('should NOT match when only some types match', function() {
+        const matches = _matchCredentials({
+          credentials: [exampleCredential],
+          queryByExample: {
+            example: {
+              type: ['VerifiableCredential', 'UniversityDegreeCredential']
+            }
+          }
+        });
+        expect(matches).to.have.length(0);
+      });
+
+      it('should match when every type matches', function() {
+        const matches = _matchCredentials({
+          credentials,
+          queryByExample: {
+            example: {
+              type: ['VerifiableCredential', 'UniversityDegreeCredential']
+            }
+          }
+        });
+        expect(matches).to.eql([degreeCredential]);
+      });
+
+      it('should match types in any order', function() {
+        const matches = _matchCredentials({
+          credentials,
+          queryByExample: {
+            example: {
+              type: ['UniversityDegreeCredential', 'VerifiableCredential']
+            }
+          }
+        });
+        expect(matches).to.eql([degreeCredential]);
+      });
+
+      it('should match a subset of the credential types', function() {
+        const credential = {
+          type: ['VerifiableCredential', 'ExampleCredential', 'OtherCredential']
+        };
+        const matches = _matchCredentials({
+          credentials: [credential],
+          queryByExample: {
+            example: {type: ['OtherCredential', 'VerifiableCredential']}
+          }
+        });
+        expect(matches).to.eql([credential]);
+      });
+
+      it('should handle a string credential type', function() {
+        const credential = {type: 'VerifiableCredential'};
+        _matchCredentials({
+          credentials: [credential],
+          queryByExample: {example: {type: ['VerifiableCredential']}}
+        }).should.eql([credential]);
+        _matchCredentials({
+          credentials: [credential],
+          queryByExample: {
+            example: {type: ['VerifiableCredential', 'ExampleCredential']}
+          }
+        }).should.eql([]);
+      });
+
+      it('should still match any element in nested `type` arrays', function() {
+        const credential = {
+          credentialSubject: [{type: ['Person']}]
+        };
+        const matches = _matchCredentials({
+          credentials: [credential],
+          queryByExample: {
+            example: {credentialSubject: [{type: ['Person', 'Student']}]}
+          }
+        });
+        expect(matches).to.eql([credential]);
+      });
+
+      it('should require every type from a PE "allOf" filter', function() {
+        const map = query.presentationExchange.toJsonPointerMap({
+          inputDescriptor: {
+            id: 'degree',
+            constraints: {
+              fields: [{
+                path: ['$.type'],
+                filter: {
+                  type: 'array',
+                  allOf: [
+                    {contains: {type: 'string', const: 'VerifiableCredential'}},
+                    {
+                      contains: {
+                        type: 'string', const: 'UniversityDegreeCredential'
+                      }
+                    }
+                  ]
+                }
+              }]
+            }
+          }
+        });
+        credentials.filter(credential => credentialMatches({credential, map}))
+          .should.eql([degreeCredential]);
+      });
+
+      it('should require every type after a DCQL round trip', function() {
+        const dcqlCredentialQuery = _fromQueryByExampleQuery({
+          credentialQuery: {
+            example: {
+              type: ['VerifiableCredential', 'UniversityDegreeCredential']
+            }
+          }
+        });
+        const map = query.dcql.toJsonPointerMap({dcqlCredentialQuery});
+        credentials.filter(credential => credentialMatches({credential, map}))
+          .should.eql([degreeCredential]);
+      });
+
+      it('should require every value in a DCQL `type` claim', function() {
+        // DCQL `values` means "one of", but it reaches the matcher as a QBE
+        // `type` array, so every value is required
+        const map = query.dcql.toJsonPointerMap({
+          dcqlCredentialQuery: {
+            id: 'either',
+            format: 'ldp_vc',
+            claims: [{
+              path: ['type', null],
+              values: ['ExampleCredential', 'UniversityDegreeCredential']
+            }]
+          }
+        });
+        credentials.filter(credential => credentialMatches({credential, map}))
+          .should.eql([]);
+      });
+
+      it('should require every value in a PE "enum" `type` filter', function() {
+        // PE `enum` means "one of", but it reaches the matcher as a QBE
+        // `type` array, so every value is required
+        const map = query.presentationExchange.toJsonPointerMap({
+          inputDescriptor: {
+            id: 'either',
+            constraints: {
+              fields: [{
+                path: ['$.type'],
+                filter: {
+                  type: 'array',
+                  contains: {
+                    type: 'string',
+                    enum: ['ExampleCredential', 'UniversityDegreeCredential']
+                  }
+                }
+              }]
+            }
+          }
+        });
+        credentials.filter(credential => credentialMatches({credential, map}))
+          .should.eql([]);
+      });
+
+      it('should match `@context` as an ordered prefix', function() {
+        _matchCredentials({
+          credentials,
+          queryByExample: {example: {'@context': [V2]}}
+        }).should.eql(credentials);
+        _matchCredentials({
+          credentials,
+          queryByExample: {example: {'@context': [V2, EXAMPLES]}}
+        }).should.eql([degreeCredential]);
+        _matchCredentials({
+          credentials,
+          queryByExample: {example: {'@context': [EXAMPLES, V2]}}
+        }).should.eql([]);
       });
     });
 
