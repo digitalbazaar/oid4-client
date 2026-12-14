@@ -16,6 +16,13 @@
   the values of every `['type', null]` claim, so each one is required;
   previously only the last such claim was kept.
 
+### Fixed
+- Require every DCQL credential set when converting a DCQL query to VPR
+  groups. Each combination of one option from every required set now becomes
+  a group. Before, every option of every set became its own group, so
+  credential sets were treated as alternatives. Optional credential sets
+  (`required: false`) are skipped.
+
 ## 5.17.0 - 2026-12-15
 
 ### Changed

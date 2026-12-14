@@ -2,7 +2,7 @@
  * Copyright (c) 2025-2026 Digital Bazaar, Inc. All rights reserved.
  */
 import {
-  _fromQueryByExampleQuery, _toQueryByExampleQuery
+  _fromQueryByExampleQuery, _toQueryByExampleQuery, dcqlQueryToVprGroups
 } from '../../lib/query/dcql.js';
 import chai from 'chai';
 
@@ -531,6 +531,101 @@ describe('query.dcql', () => {
       };
 
       expect(credentialQuery).to.deep.equal(expectedCredentialQuery);
+    });
+  });
+
+  describe('DCQL "credential_sets" => VPR groups', () => {
+    const credentials = ['id', 'degree', 'license', 'passport'].map(id => ({
+      id,
+      format: 'ldp_vc',
+      claims: [{path: ['credentialSubject', id]}]
+    }));
+
+    // returns the credential query IDs in each group, using the claim name
+    // that each test credential query requires
+    function groupIds({groupMap}) {
+      return [...groupMap.values()].map(group => group.get('QueryByExample')
+        .map(q => Object.keys(q.credentialQuery.example.credentialSubject)[0]));
+    }
+
+    it('should use a single group without "credential_sets"', async () => {
+      const groupMap = dcqlQueryToVprGroups({dcql_query: {credentials}});
+      groupIds({groupMap}).should.deep.equal([
+        ['id', 'degree', 'license', 'passport']
+      ]);
+    });
+
+    it('should use a group per option for one set', async () => {
+      const groupMap = dcqlQueryToVprGroups({
+        dcql_query: {
+          credentials,
+          credential_sets: [{options: [['degree'], ['license']]}]
+        }
+      });
+      groupIds({groupMap}).should.deep.equal([['degree'], ['license']]);
+    });
+
+    it('should require every set', async () => {
+      const groupMap = dcqlQueryToVprGroups({
+        dcql_query: {
+          credentials,
+          credential_sets: [
+            {options: [['id']]},
+            {options: [['degree'], ['license']]}
+          ]
+        }
+      });
+      groupIds({groupMap}).should.deep.equal([
+        ['id', 'degree'],
+        ['id', 'license']
+      ]);
+    });
+
+    it('should combine options from every set', async () => {
+      const groupMap = dcqlQueryToVprGroups({
+        dcql_query: {
+          credentials,
+          credential_sets: [
+            {options: [['id'], ['passport']]},
+            {options: [['degree'], ['license']]}
+          ]
+        }
+      });
+      groupIds({groupMap}).should.deep.equal([
+        ['id', 'degree'],
+        ['id', 'license'],
+        ['passport', 'degree'],
+        ['passport', 'license']
+      ]);
+    });
+
+    it('should skip optional sets', async () => {
+      const groupMap = dcqlQueryToVprGroups({
+        dcql_query: {
+          credentials,
+          credential_sets: [
+            {options: [['id']]},
+            {options: [['degree'], ['license']], required: false}
+          ]
+        }
+      });
+      groupIds({groupMap}).should.deep.equal([['id']]);
+    });
+
+    it('should list a credential query once per group', async () => {
+      const groupMap = dcqlQueryToVprGroups({
+        dcql_query: {
+          credentials,
+          credential_sets: [
+            {options: [['id', 'degree']]},
+            {options: [['degree'], ['license']]}
+          ]
+        }
+      });
+      groupIds({groupMap}).should.deep.equal([
+        ['id', 'degree'],
+        ['id', 'degree', 'license']
+      ]);
     });
   });
 });
