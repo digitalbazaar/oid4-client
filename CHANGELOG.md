@@ -1,5 +1,15 @@
 # @digitalbazaar/oid4-client Changelog
 
+## 6.0.0 - 2026-12-dd
+
+### Changed
+- **BREAKING**: `credentialMatches()` now requires a credential's top-level
+  `type` to include every type from the query, in any order. Previously, any
+  one shared type matched. Since DCQL and Presentation Exchange queries are
+  converted to `QueryByExample` before matching, a DCQL `type` claim with
+  multiple `values` or a Presentation Exchange `enum` on `type` now also
+  requires every value. `@context` matching (ordered prefix) is unchanged.
+
 ## 5.17.0 - 2026-12-15
 
 ### Changed
