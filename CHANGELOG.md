@@ -6,15 +6,36 @@
 - **BREAKING**: `credentialMatches()` now requires a credential's `type`,
   at any depth, to include every type from the query, in any order.
   Previously, any one shared type matched. Since DCQL and Presentation
-  Exchange queries are converted to `QueryByExample` before matching, a DCQL
-  `type` claim with multiple `values` or a Presentation Exchange `enum` on
-  `type` now also requires every value. `@context` matching (ordered prefix)
-  is unchanged.
+  Exchange queries are converted to `QueryByExample` before matching, a
+  Presentation Exchange `enum` on `type` now also requires every value.
+  `@context` matching (ordered prefix) is unchanged.
 - **BREAKING**: Converting a `QueryByExample` query to DCQL writes one claim
   per `type` value (`{path: ['type', null], values: [<type>]}`) instead of
   one claim with every value. Converting DCQL to `QueryByExample` combines
   the values of every `['type', null]` claim, so each one is required;
   previously only the last such claim was kept.
+- **BREAKING**: Convert DCQL and Presentation Exchange "one of" expressions
+  to alternative VPR groups: each DCQL claim set (`claim_sets`), each value of
+  a DCQL `type` claim with several `values` (added to the types of the
+  single-value `type` claims, which are all required), and each input
+  descriptor that a Presentation Exchange `submission_requirements` rule
+  `pick` with `count: 1` allows. A `rule: 'all'` requirement requires every
+  input descriptor in its group. Other submission requirements are ignored as
+  before, or throw a `NotSupportedError` in strict mode, which no longer
+  rejects every submission requirement. A conversion that would produce more
+  than 20 groups throws a `NotSupportedError`. `dcql.toJsonPointerMap()`
+  returns a `Set` of maps when there are several alternatives, which
+  `credentialMatches()` accepts, and throws a `NotSupportedError` for more
+  than 20 combinations of `type` claim values. An empty claim set, or an
+  unknown ID in `claim_sets` or `credential_sets`, throws a `DataError`.
+
+### Fixed
+- Require every DCQL credential set when converting a DCQL query to VPR
+  groups. Each combination of one option from every required set now becomes
+  a group. Before, every option of every set became its own group, so
+  credential sets were treated as alternatives. Optional credential sets
+  (`required: false`) are skipped, unless every set is optional; then each
+  of their options becomes a group.
 
 ## 5.17.0 - 2026-12-15
 

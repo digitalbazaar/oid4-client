@@ -2,7 +2,8 @@
  * Copyright (c) 2022-2025 Digital Bazaar, Inc. All rights reserved.
  */
 import {
-  _fromQueryByExampleQuery
+  _fromQueryByExampleQuery, presentationDefinitionToVprGroups,
+  vprGroupsToPresentationDefinition
 } from '../../lib/query/presentationExchange.js';
 import chai from 'chai';
 
@@ -287,6 +288,132 @@ describe('query.presentationExchange', () => {
           }
         }
       ]);
+    });
+  });
+
+  describe('"submission_requirements" => VPR groups', () => {
+    // each input descriptor requires the type that is its ID
+    const descriptor = (id, group) => ({
+      id,
+      group,
+      constraints: {
+        fields: [{
+          path: ['$.type'],
+          filter: {type: 'array', contains: {type: 'string', const: id}}
+        }]
+      }
+    });
+
+    // returns the required type of each query in each group
+    function groupTypes({groupMap}) {
+      return [...groupMap.values()].map(group => group.get('QueryByExample')
+        .map(q => q.credentialQuery.example.type));
+    }
+
+    it('should use a single group without requirements', async () => {
+      const groupMap = presentationDefinitionToVprGroups({
+        presentation_definition: {
+          id: 'x',
+          input_descriptors: [descriptor('A'), descriptor('B')]
+        }
+      });
+      [...groupMap.keys()].should.deep.equal([undefined]);
+      groupTypes({groupMap}).should.deep.equal([['A', 'B']]);
+    });
+
+    it('should make a group per input descriptor for "pick" 1', async () => {
+      const groupMap = presentationDefinitionToVprGroups({
+        presentation_definition: {
+          id: 'x',
+          submission_requirements: [{rule: 'pick', count: 1, from: 'G'}],
+          input_descriptors: [descriptor('A', ['G']), descriptor('B', ['G'])]
+        }
+      });
+      groupTypes({groupMap}).should.deep.equal([['A'], ['B']]);
+      for(const [groupId, group] of groupMap) {
+        group.get('QueryByExample')[0].group.should.equal(groupId);
+      }
+    });
+
+    it('should require every input descriptor for "all"', async () => {
+      const groupMap = presentationDefinitionToVprGroups({
+        presentation_definition: {
+          id: 'x',
+          submission_requirements: [{rule: 'all', from: 'G'}],
+          input_descriptors: [
+            descriptor('A', ['G']),
+            descriptor('B', ['G']),
+            descriptor('C', ['H'])
+          ]
+        }
+      });
+      [...groupMap.keys()].should.deep.equal([undefined]);
+      groupTypes({groupMap}).should.deep.equal([['A', 'B']]);
+    });
+
+    it('should combine every requirement', async () => {
+      const groupMap = presentationDefinitionToVprGroups({
+        presentation_definition: {
+          id: 'x',
+          submission_requirements: [
+            {rule: 'all', from: 'G'},
+            {rule: 'pick', count: 1, from: 'H'}
+          ],
+          input_descriptors: [
+            descriptor('A', ['G']),
+            descriptor('B', ['H']),
+            descriptor('C', ['H'])
+          ]
+        }
+      });
+      groupTypes({groupMap}).should.deep.equal([['A', 'B'], ['A', 'C']]);
+    });
+
+    it('should ignore unsupported requirements', async () => {
+      const groupMap = presentationDefinitionToVprGroups({
+        presentation_definition: {
+          id: 'x',
+          submission_requirements: [{rule: 'pick', min: 1, from: 'G'}],
+          input_descriptors: [descriptor('A', ['G']), descriptor('B', ['G'])]
+        }
+      });
+      groupTypes({groupMap}).should.deep.equal([['A', 'B']]);
+    });
+
+    it('should throw on unsupported requirements when strict', async () => {
+      let err;
+      try {
+        presentationDefinitionToVprGroups({
+          strict: true,
+          presentation_definition: {
+            id: 'x',
+            submission_requirements: [{rule: 'pick', count: 2, from: 'G'}],
+            input_descriptors: [
+              descriptor('A', ['G']), descriptor('B', ['G'])
+            ]
+          }
+        });
+      } catch(e) {
+        err = e;
+      }
+      expect(err).to.exist;
+      err.name.should.equal('NotSupportedError');
+    });
+
+    it('should keep VPR groups after a round trip', async () => {
+      const groupMap = new Map(['A', 'B'].map(type => [type, new Map([[
+        'QueryByExample', [{
+          type: 'QueryByExample',
+          group: type,
+          credentialQuery: {example: {type}}
+        }]
+      ]])]));
+      const presentation_definition = vprGroupsToPresentationDefinition({
+        groupMap
+      });
+      groupTypes({
+        groupMap: presentationDefinitionToVprGroups({presentation_definition})
+      }).should.deep.equal([['A'], ['B']]);
     });
   });
 });
