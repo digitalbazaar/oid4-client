@@ -3,7 +3,7 @@
  */
 import {
   _fromQueryByExampleQuery, _toQueryByExampleQueries, _toQueryByExampleQuery,
-  dcqlQueryToVprGroups
+  dcqlCredentialQueryToJsonPointerMap, dcqlQueryToVprGroups
 } from '../../lib/query/dcql.js';
 import chai from 'chai';
 
@@ -613,6 +613,35 @@ describe('query.dcql', () => {
       groupIds({groupMap}).should.deep.equal([['id']]);
     });
 
+    it('should use a group per option when every set is optional', async () => {
+      const groupMap = dcqlQueryToVprGroups({
+        dcql_query: {
+          credentials,
+          credential_sets: [
+            {options: [['id']], required: false},
+            {options: [['degree'], ['license']], required: false}
+          ]
+        }
+      });
+      groupIds({groupMap}).should.deep.equal([['id'], ['degree'], ['license']]);
+    });
+
+    it('should throw on an unknown credential query ID', async () => {
+      for(const option of [['unknown'], ['id', 'unknown']]) {
+        let err;
+        try {
+          dcqlQueryToVprGroups({
+            dcql_query: {credentials, credential_sets: [{options: [option]}]}
+          });
+        } catch(e) {
+          err = e;
+        }
+        expect(err).to.exist;
+        err.name.should.equal('DataError');
+        err.message.should.include('"unknown"');
+      }
+    });
+
     it('should list a credential query once per group', async () => {
       const groupMap = dcqlQueryToVprGroups({
         dcql_query: {
@@ -836,6 +865,46 @@ describe('query.dcql', () => {
         [{credentialSubject: {name: ''}}],
         [{credentialSubject: {email: ''}}]
       ]);
+    });
+
+    it('should throw on an empty claim set or unknown claim ID', async () => {
+      for(const claim_sets of [[], [[]], [['unknown']], [['a'], ['unknown']]]) {
+        const dcqlCredentialQuery = {
+          id: 'x',
+          format: 'ldp_vc',
+          claims: [{id: 'a', path: ['credentialSubject', 'a']}],
+          claim_sets
+        };
+        const fns = [
+          () => dcqlQueryToVprGroups({
+            dcql_query: {credentials: [dcqlCredentialQuery]}
+          }),
+          () => dcqlCredentialQueryToJsonPointerMap({dcqlCredentialQuery})
+        ];
+        for(const fn of fns) {
+          let err;
+          try {
+            fn();
+          } catch(e) {
+            err = e;
+          }
+          expect(err).to.exist;
+          err.name.should.equal('DataError');
+        }
+      }
+    });
+
+    it('should apply "maxGroups" to "type" claim values', async () => {
+      const values = Array.from({length: 25}, (_, i) => `Type${i}`);
+      const dcql_query = {
+        credentials: [{
+          id: 'x',
+          format: 'ldp_vc',
+          claims: [{path: ['type', null], values}]
+        }]
+      };
+      dcqlQueryToVprGroups({dcql_query, maxGroups: 25}).size
+        .should.equal(25);
     });
 
     it('should throw when there are too many groups', async () => {
