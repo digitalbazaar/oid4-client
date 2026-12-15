@@ -451,17 +451,16 @@ describe('query.match', () => {
         }).should.eql([]);
       });
 
-      it('should still match any element in nested `type` arrays', function() {
-        const credential = {
-          credentialSubject: [{type: ['Person']}]
-        };
+      it('should require every type in nested `type` arrays', function() {
+        const person = {credentialSubject: [{type: ['Person']}]};
+        const student = {credentialSubject: [{type: ['Student', 'Person']}]};
         const matches = _matchCredentials({
-          credentials: [credential],
+          credentials: [person, student],
           queryByExample: {
             example: {credentialSubject: [{type: ['Person', 'Student']}]}
           }
         });
-        expect(matches).to.eql([credential]);
+        expect(matches).to.eql([student]);
       });
 
       it('should require every type from a PE "allOf" filter', function() {
@@ -498,7 +497,26 @@ describe('query.match', () => {
             }
           }
         });
+        dcqlCredentialQuery.claims.should.eql([
+          {path: ['type', null], values: ['VerifiableCredential']},
+          {path: ['type', null], values: ['UniversityDegreeCredential']}
+        ]);
         const map = query.dcql.toJsonPointerMap({dcqlCredentialQuery});
+        credentials.filter(credential => credentialMatches({credential, map}))
+          .should.eql([degreeCredential]);
+      });
+
+      it('should require every DCQL `type` claim', function() {
+        const map = query.dcql.toJsonPointerMap({
+          dcqlCredentialQuery: {
+            id: 'degree',
+            format: 'ldp_vc',
+            claims: [
+              {path: ['type', null], values: ['UniversityDegreeCredential']},
+              {path: ['type', null], values: ['VerifiableCredential']}
+            ]
+          }
+        });
         credentials.filter(credential => credentialMatches({credential, map}))
           .should.eql([degreeCredential]);
       });

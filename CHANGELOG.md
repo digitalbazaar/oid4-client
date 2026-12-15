@@ -3,12 +3,18 @@
 ## 6.0.0 - 2026-12-dd
 
 ### Changed
-- **BREAKING**: `credentialMatches()` now requires a credential's top-level
-  `type` to include every type from the query, in any order. Previously, any
-  one shared type matched. Since DCQL and Presentation Exchange queries are
-  converted to `QueryByExample` before matching, a DCQL `type` claim with
-  multiple `values` or a Presentation Exchange `enum` on `type` now also
-  requires every value. `@context` matching (ordered prefix) is unchanged.
+- **BREAKING**: `credentialMatches()` now requires a credential's `type`,
+  at any depth, to include every type from the query, in any order.
+  Previously, any one shared type matched. Since DCQL and Presentation
+  Exchange queries are converted to `QueryByExample` before matching, a DCQL
+  `type` claim with multiple `values` or a Presentation Exchange `enum` on
+  `type` now also requires every value. `@context` matching (ordered prefix)
+  is unchanged.
+- **BREAKING**: Converting a `QueryByExample` query to DCQL writes one claim
+  per `type` value (`{path: ['type', null], values: [<type>]}`) instead of
+  one claim with every value. Converting DCQL to `QueryByExample` combines
+  the values of every `['type', null]` claim, so each one is required;
+  previously only the last such claim was kept.
 
 ## 5.17.0 - 2026-12-15
 
