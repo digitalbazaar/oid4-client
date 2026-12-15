@@ -1,6 +1,6 @@
 # @digitalbazaar/oid4-client Changelog
 
-## 5.17.0 - 2026-12-dd
+## 5.17.0 - 2026-12-15
 
 ### Changed
 - Update dependencies.
